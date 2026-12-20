@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>cintaLuarBiasa.ts — Code Lyrics Animation</title>
+  <style>
+    :root {
+      --bg-outer: #16110c;
+      --bg-editor: #1f1710;
+      --bg-header: #271d14;
+      --text-main: #f5e6d3;
+      --text-muted: #8c735b;
+      --accent-gold: #ffbe55;
+      --accent-orange: #ff8c42;
+      --accent-cream: #ffe8b8;
+      --accent-soft: #e6b87d;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at 30% 20%, #382515, var(--bg-outer) 70%);
+      font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+      color: var(--text-main);
+      overflow: hidden;
+    }
+
+    .scene {
+      width: min(92vw, 720px);
+      aspect-ratio: 9 / 14;
+      max-height: 92vh;
+      background: var(--bg-editor);
+      border-radius: 16px;
+      border: 1px solid rgba(255, 190, 85, 0.2);
+      box-shadow:
+        0 25px 70px rgba(0, 0, 0, 0.65),
+        0 0 60px rgba(255, 140, 66, 0.12);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      animation: subtleZoom 18s ease-in-out infinite alternate;
+    }
+
+    @keyframes subtleZoom {
+      0% {
+        transform: scale(1) translate(0, 0);
+      }
+      100% {
+        transform: scale(1.04) translate(-6px, -8px);
+      }
+    }
+
+    /* Warm glow overlay */
+    .scene::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 65% 35%, rgba(255, 185, 80, 0.14), transparent 55%);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .tab-bar {
+      background: var(--bg-header);
+      padding: 10px 16px 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid rgba(255, 190, 85, 0.12);
+      z-index: 2;
+    }
+
+    .tab {
+      background: var(--bg-editor);
+      color: var(--accent-gold);
+      padding: 8px 14px;
+      border-radius: 8px 8px 0 0;
+      font-size: 13px;
+      border: 1px solid rgba(255, 190, 85, 0.18);
+      border-bottom: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ts-badge {
+      background: #d9822b;
+      color: #1a120b;
+      font-weight: 700;
+      font-size: 10px;
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+
+    .breadcrumb {
+      padding: 8px 18px;
+      font-size: 12px;
+      color: var(--text-muted);
+      background: rgba(255, 190, 85, 0.03);
+      border-bottom: 1px solid rgba(255, 190, 85, 0.08);
+      z-index: 2;
+    }
+
+    .editor-body {
+      flex: 1;
+      padding: 20px 14px;
+      overflow-y: auto;
+      position: relative;
+      z-index: 2;
+    }
+
+    .code-line {
+      display: flex;
+      align-items: flex-start;
+      min-height: 36px;
+      font-size: clamp(15px, 2.6vw, 21px);
+      line-height: 1.5;
+    }
+
+    .line-number {
+      width: 42px;
+      flex-shrink: 0;
+      text-align: right;
+      padding-right: 16px;
+      color: var(--text-muted);
+      font-size: 14px;
+      user-select: none;
+      padding-top: 3px;
+    }
+
+    .code-content {
+      position: relative;
+      white-space: pre-wrap;
+      word-break: break-word;
+      text-shadow: 0 0 14px rgba(255, 175, 75, 0.22);
+    }
+
+    .fn {
+      color: var(--accent-gold);
+    }
+
+    .prop {
+      color: var(--accent-orange);
+    }
+
+    .str {
+      color: var(--accent-cream);
+    }
+
+    .kw {
+      color: var(--accent-soft);
+      font-weight: 600;
+    }
+
+    .punc {
+      color: var(--text-muted);
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 2.5px;
+      height: 1.15em;
+      background: var(--accent-gold);
+      vertical-align: -0.15em;
+      margin-left: 1px;
+      box-shadow: 0 0 10px var(--accent-gold), 0 0 20px var(--accent-orange);
+      animation: blink 0.8s step-end infinite;
+    }
+
+    @keyframes blink {
+      50% {
+        opacity: 0;
+      }
+    }
+
+    .sparkle {
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent-gold);
+      box-shadow: 0 0 10px var(--accent-gold), 0 0 18px var(--accent-orange);
+      pointer-events: none;
+      z-index: 4;
+      animation: floatSparkle 0.9s ease-out forwards;
+    }
+
+    @keyframes floatSparkle {
+      0% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(var(--dx, 14px), var(--dy, -22px)) scale(0);
+        opacity: 0;
+      }
+    }
+
+    .controls {
+      padding: 10px 16px;
+      background: var(--bg-header);
+      border-top: 1px solid rgba(255, 190, 85, 0.12);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 5;
+    }
+
+    button {
+      background: rgba(255, 190, 85, 0.14);
+      color: var(--accent-gold);
+      border: 1px solid rgba(255, 190, 85, 0.35);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    button:hover {
+      background: rgba(255, 190, 85, 0.25);
+    }
+
+    .status {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="scene" id="scene">
+    <div class="tab-bar">
+      <div class="tab">
+        <span class="ts-badge">TS</span>
+        <span>cintaLuarBiasa.ts</span>
+      </div>
+    </div>
+
+    <div class="breadcrumb">src &gt; goldenSunset &gt; cintaLuarBiasa.ts &gt; tulusPadamu</div>
+
+    <div class="editor-body" id="editor"></div>
+
+    <div class="controls">
+      <span class="status" id="status">Mengetik...</span>
+      <button id="replayBtn" type="button">Ulangi Animasi</button>
+    </div>
+  </div>
+
+  <script>
+    const linesData = [
+      [
+        { text: "hatiIni", cls: "fn" },
+        { text: "(", cls: "punc" },
+        { text: '"..."', cls: "str" },
+        { text: ");", cls: "punc" }
+      ],
+      [
+        { text: "selalu", cls: "prop" },
+        { text: ".", cls: "punc" },
+        { text: "untukmu", cls: "fn" },
+        { text: "();", cls: "punc" }
+      ],
+      [
+        { text: "terimalah", cls: "fn" },
+        { text: "(", cls: "punc" },
+        { text: '"lagu ini"', cls: "str" },
+        { text: ");", cls: "punc" }
+      ],
+      [
+        { text: "dari", cls: "prop" },
+        { text: ".", cls: "punc" },
+        { text: "orangBiasa", cls: "fn" },
+        { text: "();", cls: "punc" }
+      ],
+      [
+        { text: "cintaku", cls: "prop" },
+        { text: ".", cls: "punc" },
+        { text: "padamu", cls: "fn" },
+        { text: "(", cls: "punc" },
+        { text: '"luar biasa"', cls: "str" },
+        { text: ");", cls: "punc" }
+      ],
+      [
+        { text: "aku", cls: "prop" },
+        { text: ".", cls: "punc" },
+        { text: "takPunya", cls: "fn" },
+        { text: "(", cls: "punc" },
+        { text: '"bunga"', cls: "str" },
+        { text: ");", cls: "punc" }
+      ],
+      [
+        { text: "aku", cls: "prop" },
+        { text: ".", cls: "punc" },
+        { text: "takPunya", cls: "fn" },
+        { text: "(", cls: "punc" },
+        { text: '"harta"', cls: "str" },
+        { text: ");", cls: "punc" }
+      ],
+      [
+        { text: "yangKuPunya", cls: "fn" },
+        { text: "(", cls: "punc" },
+        { text: '"hanyalah"', cls: "str" },
+        { text: ");", cls: "punc" }
+      ],
+      [
+        { text: "hati", cls: "prop" },
+        { text: ".", cls: "punc" },
+        { text: "yangSetia", cls: "fn" },
+        { text: "();", cls: "punc" }
+      ],
+      [
+        { text: "return ", cls: "kw" },
+        { text: "tulus", cls: "fn" },
+        { text: "(", cls: "punc" },
+        { text: '"padamu"', cls: "str" },
+        { text: ");", cls: "punc" }
+      ]
+    ];
+
+    const editor = document.getElementById("editor");
+    const scene = document.getElementById("scene");
+    const statusEl = document.getElementById("status");
+    const replayBtn = document.getElementById("replayBtn");
+
+    let runId = 0;
+
+    function spawnSparkle(targetEl) {
+      const rect = targetEl.getBoundingClientRect();
+      const sceneRect = scene.getBoundingClientRect();
+      const sparkle = document.createElement("span");
+      sparkle.className = "sparkle";
+      sparkle.style.left = `${rect.right - sceneRect.left}px`;
+      sparkle.style.top = `${rect.top - sceneRect.top + rect.height * 0.4}px`;
+      sparkle.style.setProperty("--dx", `${(Math.random() - 0.5) * 36}px`);
+      sparkle.style.setProperty("--dy", `${-10 - Math.random() * 24}px`);
+      scene.appendChild(sparkle);
+      setTimeout(() => sparkle.remove(), 900);
+    }
+
+    function sleep(ms, currentRun) {
+      return new Promise((resolve, reject) => {
+        setTimeout(() => {
+          if (currentRun !== runId) reject(new Error("cancelled"));
+          else resolve();
+        }, ms);
+      });
+    }
+
+    async function startAnimation() {
+      const currentRun = ++runId;
+      editor.innerHTML = "";
+      statusEl.textContent = "Mengetik...";
+
+      const cursor = document.createElement("span");
+      cursor.className = "cursor";
+
+      for (let i = 0; i < linesData.length; i++) {
+        const lineEl = document.createElement("div");
+        lineEl.className = "code-line";
+
+        const numEl = document.createElement("span");
+        numEl.className = "line-number";
+        numEl.textContent = i + 1;
+
+        const contentEl = document.createElement("span");
+        contentEl.className = "code-content";
+
+        lineEl.appendChild(numEl);
+        lineEl.appendChild(contentEl);
+        editor.appendChild(lineEl);
+
+        for (const token of linesData[i]) {
+          const span = document.createElement("span");
+          span.className = token.cls;
+          contentEl.appendChild(span);
+
+          for (const ch of token.text) {
+            span.textContent += ch;
+            contentEl.appendChild(cursor);
+            if (Math.random() < 0.35) spawnSparkle(cursor);
+            editor.scrollTop = editor.scrollHeight;
+            await sleep(75, currentRun);
+          }
+        }
+
+        await sleep(320, currentRun);
+      }
+
+      statusEl.textContent = "Selesai";
+    }
+
+    replayBtn.addEventListener("click", startAnimation);
+    startAnimation();
+  </script>
+</body>
+</html>
